@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { Word } from './words'
 
 /** Scheduling state of one word. `card` is the ts-fsrs card object, stored as-is. */
 export interface Progress {
@@ -34,11 +35,34 @@ export interface PracticeLog {
   correct: boolean
 }
 
+/** A word added from the reader. Kept whole, so words of levels not built yet can be studied too. */
+export interface QueuedWord {
+  wordId: string
+  word: Word
+  addedAt: number
+}
+
+/** An article marked as read. */
+export interface ArticleRead {
+  id: string
+  at: number
+}
+
+/** Cached online lookup (dictionary definition or translation), so it also works offline later. */
+export interface Lookup {
+  key: string
+  value: unknown
+  at: number
+}
+
 export const db = new Dexie('improve') as Dexie & {
   progress: EntityTable<Progress, 'wordId'>
   reviews: EntityTable<ReviewLog, 'id'>
   settings: EntityTable<Setting, 'key'>
   practice: EntityTable<PracticeLog, 'id'>
+  queue: EntityTable<QueuedWord, 'wordId'>
+  reads: EntityTable<ArticleRead, 'id'>
+  lookups: EntityTable<Lookup, 'key'>
 }
 
 db.version(1).stores({
@@ -47,6 +71,7 @@ db.version(1).stores({
   settings: 'key',
 })
 db.version(2).stores({ practice: '++id, at, itemId' })
+db.version(3).stores({ queue: 'wordId, addedAt', reads: 'id', lookups: 'key' })
 
 /** A study day starts at 04:00 local time, like Anki, so late-night reviews count for "today". */
 export function studyDay(date = new Date()): string {
@@ -95,6 +120,8 @@ export async function exportBackup(): Promise<Blob> {
     reviews: await db.reviews.toArray(),
     settings: await db.settings.toArray(),
     practice: await db.practice.toArray(),
+    queue: await db.queue.toArray(),
+    reads: await db.reads.toArray(),
   }
   return new Blob([JSON.stringify(data)], { type: 'application/json' })
 }
@@ -107,17 +134,20 @@ export async function importBackup(text: string) {
   if (data?.app !== 'improve' || !Array.isArray(data.progress)) {
     throw new Error('Bu fayl Improve backup-ı deyil.')
   }
-  await db.transaction('rw', [db.progress, db.reviews, db.settings, db.practice], async () => {
-    await Promise.all([db.progress.clear(), db.reviews.clear(), db.settings.clear(), db.practice.clear()])
+  const tables = [db.progress, db.reviews, db.settings, db.practice, db.queue, db.reads]
+  await db.transaction('rw', tables, async () => {
+    await Promise.all(tables.map((t) => t.clear()))
     await db.progress.bulkAdd(data.progress)
     await db.reviews.bulkAdd(data.reviews ?? [])
     await db.settings.bulkAdd(data.settings ?? [])
     await db.practice.bulkAdd(data.practice ?? [])
+    await db.queue.bulkAdd(data.queue ?? [])
+    await db.reads.bulkAdd(data.reads ?? [])
   })
 }
 
 export async function resetProgress() {
-  await db.transaction('rw', [db.progress, db.reviews, db.practice], async () => {
-    await Promise.all([db.progress.clear(), db.reviews.clear(), db.practice.clear()])
+  await db.transaction('rw', [db.progress, db.reviews, db.practice, db.queue, db.reads], async () => {
+    await Promise.all([db.progress.clear(), db.reviews.clear(), db.practice.clear(), db.queue.clear(), db.reads.clear()])
   })
 }

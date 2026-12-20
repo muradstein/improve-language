@@ -1,3 +1,5 @@
+import { db } from './db'
+
 export const LEVELS = ['a1', 'a2', 'b1', 'b2', 'c1'] as const
 export type Level = (typeof LEVELS)[number]
 
@@ -86,7 +88,14 @@ export async function loadWords(): Promise<WordBase> {
     byLevel[level] = studyOrder(words, phrases)
     for (const w of [...words, ...phrases]) byId.set(w.id, w)
   }
+  // Words added from the reader may belong to a level that is not built yet: keep them studyable.
+  for (const q of await db.queue.toArray()) addExtraWord({ byLevel, byId }, q.word)
   return { byLevel, byId }
+}
+
+/** Makes a word known to the study screens without putting it into a level's list. */
+export function addExtraWord(words: WordBase, word: Word) {
+  if (!words.byId.has(word.id)) words.byId.set(word.id, word)
 }
 
 export const POS_AZ: Record<string, string> = {

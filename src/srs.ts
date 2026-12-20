@@ -47,9 +47,17 @@ async function newWordsLeft(settings: Settings): Promise<number> {
   return Math.max(0, settings.newPerDay - introduced)
 }
 
-/** Next new word: first word (in level order, then file order) that has never been shown. */
+/** Words added from the reader that have not been shown yet, oldest first. */
+async function queuedNewWords(words: WordBase, seen: Set<string>): Promise<Word[]> {
+  const queued = await db.queue.orderBy('addedAt').toArray()
+  return queued.filter((q) => !seen.has(q.wordId)).map((q) => words.byId.get(q.wordId) ?? q.word)
+}
+
+/** Next new word: words added from the reader first, then the first word (in level order, then file order) never shown. */
 async function nextNewWord(words: WordBase, settings: Settings): Promise<Word | null> {
   const seen = new Set(await db.progress.toCollection().primaryKeys())
+  const [queued] = await queuedNewWords(words, seen)
+  if (queued) return queued
   for (const level of settings.levels) {
     const list = words.byLevel[level as keyof WordBase['byLevel']] ?? []
     const w = list.find((x) => !seen.has(x.id))
@@ -84,10 +92,17 @@ export async function todayCounts(words: WordBase, settings: Settings): Promise<
   const now = Date.now()
   const due = await db.progress.where('dueAt').belowOrEqual(now).filter((p) => words.byId.has(p.wordId)).count()
   const introducedIds = new Set(await db.progress.toCollection().primaryKeys())
-  const unseen = settings.levels.reduce(
-    (n, l) => n + (words.byLevel[l as keyof WordBase['byLevel']] ?? []).filter((w) => !introducedIds.has(w.id)).length,
-    0,
-  )
+  const queued = await queuedNewWords(words, introducedIds)
+  const queuedIds = new Set(queued.map((w) => w.id))
+  const unseen =
+    queued.length +
+    settings.levels.reduce(
+      (n, l) =>
+        n +
+        (words.byLevel[l as keyof WordBase['byLevel']] ?? []).filter((w) => !introducedIds.has(w.id) && !queuedIds.has(w.id))
+          .length,
+      0,
+    )
   return {
     due,
     newLeft: Math.min(await newWordsLeft(settings), unseen),
