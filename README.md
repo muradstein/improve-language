@@ -66,3 +66,16 @@ npm run preview   # serves dist/ on http://localhost:4173
 - `src/db.ts` — IndexedDB (Dexie): `progress`, `reviews`, `settings`; backup export/import.
 - The study day starts at 04:00, like Anki.
 - Tələffüz: `scripts/ipa_us.py` CMUdict → American IPA (learner-dictionary style). Səs: Kokoro `af_heart`.
+
+## Oxu (Reader)
+
+Məqalələr `data/articles/<level>-<slug>.md`-dədir (front matter: `title`, `title_az`, `level`, `topic: daily|it`, `summary_az`, istəyə görə `names` və `glossary`).
+
+```bash
+python3 scripts/build_articles.py   # public/articles/ + public/dict/ + build/articles-report.txt
+```
+
+- Hər söz lüğət formasına salınır (running → run, children → child) və söz bazası (bütün səviyyələr, build olunmasa da), ifadələr və CEFR siyahıları ilə tutuşdurulur.
+- Report hər məqalədə səviyyədən yuxarı sözləri göstərir (hədəf: ≤ 4%).
+- App-də: kitabxana "sözlərin neçə %-ni bilirsən" göstərir və ~95%-ə ən yaxın məqalələri tövsiyə edir. Sözə toxunanda öz bazandakı məna, nümunə və səs çıxır; bazada yoxdursa, dictionaryapi.dev (İngiliscə izah) və MyMemory (AZ maşın tərcüməsi) online yoxlanılır və nəticə IndexedDB-də keşlənir.
+- "Öyrənməyə əlavə et" sözü `queue`-ya yazır; "Öyrən" yeni sözlərdən əvvəl onları göstərir.

@@ -6,13 +6,15 @@ import Home from './screens/Home'
 import Study from './screens/Study'
 import WordList from './screens/WordList'
 import Practice from './screens/Practice'
+import Read from './screens/Read'
 import SettingsScreen from './screens/Settings'
 
-export type Tab = 'home' | 'study' | 'practice' | 'words' | 'settings'
+export type Tab = 'home' | 'study' | 'read' | 'practice' | 'words' | 'settings'
 
 const TABS: { id: Tab; icon: string; label: string }[] = [
   { id: 'home', icon: '🏠', label: 'Ana səhifə' },
   { id: 'study', icon: '📚', label: 'Öyrən' },
+  { id: 'read', icon: '📖', label: 'Oxu' },
   { id: 'practice', icon: '✍️', label: 'Məşq' },
   { id: 'words', icon: '🔎', label: 'Sözlər' },
   { id: 'settings', icon: '⚙️', label: 'Ayarlar' },
@@ -43,6 +45,7 @@ export default function App() {
       <main className="content">
         {tab === 'home' && <Home words={words} settings={settings} onStart={() => setTab('study')} />}
         {tab === 'study' && <Study words={words} settings={settings} onDone={() => setTab('home')} />}
+        {tab === 'read' && <Read words={words} />}
         {tab === 'practice' && <Practice words={words} />}
         {tab === 'words' && <WordList words={words} />}
         {tab === 'settings' && <SettingsScreen words={words} settings={settings} onChange={reloadSettings} />}
